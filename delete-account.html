@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Delete your account · Aroundbee</title>
-  <meta name="description" content="How to delete your Aroundbee account and data, in the app or by email." />
+  <meta name="description" content="How to delete your Aroundbee account and data: in the app, on this page, or by email." />
   <link rel="icon" href="aroundbee-mark.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -42,6 +42,30 @@
     .legal a:hover { text-decoration: underline; }
     .legal strong { color: var(--white); }
 
+    .panel { border: 1px solid var(--glass-border); border-radius: 16px; padding: 24px; margin: 8px 0 14px; }
+    .panel label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+    .panel input[type="tel"], .panel input[type="text"] {
+      width: 100%; max-width: 320px; padding: 12px 14px; font: inherit; font-size: 16px; color: var(--white);
+      background: #101014; border: 1px solid rgba(255,255,255,0.18); border-radius: 10px; margin-bottom: 14px;
+    }
+    .phone-row { display: flex; align-items: center; gap: 10px; max-width: 320px; margin-bottom: 14px; }
+    .phone-row span { font-weight: 600; color: var(--light-gray); }
+    .panel .phone-row input { margin-bottom: 0; min-width: 0; }
+    .panel input:focus-visible, .panel button:focus-visible { outline: 2px solid var(--brand-yellow); outline-offset: 2px; }
+    .panel .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; margin-bottom: 18px; }
+    .panel .check input { margin-top: 4px; accent-color: var(--brand-yellow); }
+    .panel .buttons { display: flex; flex-wrap: wrap; gap: 12px; }
+    .panel button {
+      font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; padding: 12px 20px; border-radius: 999px;
+      border: 1px solid var(--brand-yellow); background: var(--brand-yellow); color: var(--black);
+    }
+    .panel button.secondary { background: transparent; color: var(--white); border-color: rgba(255,255,255,0.28); }
+    .panel button:disabled { opacity: 0.45; cursor: default; }
+    .panel p:last-child { margin-bottom: 0; }
+    .panel .message { margin: 14px 0 0; color: #ffb4a8; }
+    .panel .message:empty { display: none; }
+    [hidden] { display: none !important; }
+
     footer { border-top: 1px solid rgba(255,255,255,0.05); padding: 48px 24px; }
     .footer-inner { display: flex; justify-content: space-between; align-items: center; max-width: 1100px; margin: 0 auto; }
     footer .brand .logo { height: 20px; }
@@ -67,7 +91,7 @@
 
   <main class="legal">
     <h1>Delete your Aroundbee account</h1>
-    <p class="updated">For the Aroundbee app, run by AROUNDBEE PRIVATE LIMITED. Last updated: December 9, 2026.</p>
+    <p class="updated">For the Aroundbee app, run by AROUNDBEE PRIVATE LIMITED. Last updated: December 11, 2026.</p>
 
     <p>You can delete your Aroundbee account and the data attached to it at any time. Deleting your account is permanent and can't be undone.</p>
 
@@ -79,8 +103,62 @@
       <li>Verify your phone number with the 6-digit code we send you, then confirm.</li>
     </ol>
 
-    <h2>No longer have the app? Ask us by email</h2>
-    <p>You don't need to reinstall the app. Email <a href="mailto:support@aroundbee.com?subject=Delete%20my%20Aroundbee%20account"><strong>support@aroundbee.com</strong></a> with the subject <strong>Delete my Aroundbee account</strong> and include:</p>
+    <section id="web-delete" hidden>
+      <h2 id="web-delete-title">No longer have the app? Delete it here</h2>
+      <p>Verify your phone number and we'll delete your account <strong>7 days later</strong>. You can come back to this page and cancel until the day before.</p>
+
+      <div class="panel" aria-labelledby="web-delete-title">
+        <form id="phone-step" novalidate>
+          <label for="phone">Mobile number you signed up with</label>
+          <div class="phone-row">
+            <span aria-hidden="true">+91</span>
+            <input id="phone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="98765 43210" aria-describedby="phone-help" required />
+          </div>
+          <div class="buttons"><button type="submit" id="send-code">Send code</button></div>
+          <p id="phone-help" style="margin: 14px 0 0; font-size: 13px; color: var(--medium-gray);">Enter your 10-digit Indian mobile number. We send a text message; the check is protected by Google reCAPTCHA.</p>
+        </form>
+
+        <form id="code-step" novalidate hidden>
+          <label for="code">6-digit code we sent to <span id="sent-to"></span></label>
+          <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required />
+          <div class="buttons">
+            <button type="submit" id="verify">Verify</button>
+            <button type="button" class="secondary" data-restart>Use another number</button>
+          </div>
+        </form>
+
+        <div id="confirm-step" hidden>
+          <p>Your number is verified. Your account is <strong>not</strong> scheduled for deletion.</p>
+          <label class="check"><input type="checkbox" id="understand" />
+            <span>I understand that after 7 days my account is deleted permanently and can't be recovered.</span></label>
+          <div class="buttons">
+            <button type="button" id="request" disabled>Delete my account</button>
+            <button type="button" class="secondary" data-restart>Not now</button>
+          </div>
+        </div>
+
+        <div id="scheduled-step" hidden>
+          <p>Your account is scheduled to be deleted on <strong id="delete-date"></strong>.</p>
+          <p id="can-cancel">You can keep using it until then. You can cancel until <strong id="cancel-date"></strong>: press the button below, or come back to this page and verify your number again.</p>
+          <p id="too-late" hidden>It's now too late to cancel.</p>
+          <div class="buttons">
+            <button type="button" id="cancel">Cancel deletion</button>
+            <button type="button" class="secondary" data-restart>Done</button>
+          </div>
+        </div>
+
+        <div id="cancelled-step" hidden>
+          <p><strong>Deletion cancelled.</strong> Your account stays as it is.</p>
+          <div class="buttons"><button type="button" class="secondary" data-restart>Done</button></div>
+        </div>
+
+        <p class="message" id="message" role="alert"></p>
+        <div id="recaptcha"></div>
+      </div>
+    </section>
+
+    <h2>Can't receive the code? Ask us by email</h2>
+    <p>If you no longer have the app, you don't need to reinstall it. Email <a href="mailto:support@aroundbee.com?subject=Delete%20my%20Aroundbee%20account"><strong>support@aroundbee.com</strong></a> with the subject <strong>Delete my Aroundbee account</strong> and include:</p>
     <ul>
       <li>the <strong>phone number</strong> you signed in with, and</li>
       <li>your <strong>username</strong>.</li>
@@ -101,6 +179,7 @@
     <ul>
       <li><strong>Messages you already sent</strong> to other people, and content you shared with them, may stay visible to them, attributed to a deleted account.</li>
       <li>If you tell us why you're leaving, we keep that reason, linked to your former account identifier.</li>
+      <li>If you ask on this page, we keep a record of the request: your account identifier and the dates you asked, cancelled or were deleted.</li>
       <li>Where Indian law requires it, we keep certain registration and account information for <strong>180 days</strong> after deletion, and then delete it.</li>
       <li>Where the law, or the authorities, require us to keep information, for example while a safety report is being looked into, we may delay deleting it until we no longer need to keep it.</li>
       <li>Reports and safety records are kept for as long as necessary to handle the matter and to defend legal claims.</li>
@@ -123,5 +202,6 @@
     </div>
   </footer>
 
+  <script type="module" src="delete-account.js"></script>
 </body>
 </html>
