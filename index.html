@@ -6,12 +6,22 @@
 if (/Android/i.test(navigator.userAgent)) document.documentElement.classList.add('android');
 // an iPad calls itself a Mac, but has a touch screen
 if (/iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) document.documentElement.classList.add('ipad');
+// Where the page is, and how to put it somewhere else. An iPad's page never moves: moving it under a finished screen
+// made the screen flash, so there the position is only remembered, in window.vy. Elsewhere vy is set just mid-swipe
+window.stays = document.documentElement.classList.contains('ipad') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+window.vy = window.stays ? 0 : null;
+if (window.stays) history.scrollRestoration = 'manual';
+function pageAt(){ return window.vy == null ? scrollY : window.vy; }
+function pageTo(y){
+  if (window.stays) window.vy = y; else { window.vy = null; scrollTo({top: y, behavior: 'instant'}); }
+  dispatchEvent(new Event('scroll'));
+}
 // links people already have to the old page's sections keep working: renamed before the page is read, so the browser jumps there itself
 if (location.hash === '#founders') location.replace('team.html');
 if (location.hash === '#download') history.replaceState(null, '', '#get');
 // the screens are laid out by script, so go to the download screen once they are in place
 if (location.hash === '#get') addEventListener('load', function(){
-  setTimeout(function(){ scrollTo({top: document.getElementById('get').offsetTop, behavior: 'instant'}); }, 200);
+  setTimeout(function(){ pageTo(document.getElementById('get').offsetTop); }, 200);
 });
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -887,7 +897,7 @@ if (document.documentElement.classList.contains('ipad') && !matchMedia('(prefers
   function update(){
     queued = false;
     var max = document.documentElement.scrollHeight - innerHeight;
-    route.style.transform = 'scaleX(' + (max > 0 ? scrollY / max : 0) + ')';
+    route.style.transform = 'scaleX(' + (max > 0 ? pageAt() / max : 0) + ')';
   }
   function queue(){ if (!queued) { queued = true; requestAnimationFrame(update); } }
   addEventListener('scroll', queue, {passive: true});
@@ -917,7 +927,7 @@ if (document.documentElement.classList.contains('ipad') && !matchMedia('(prefers
       if (playing) return;     // switching a screen on mid-glide drops frames; it is done once the glide lands
       screens.forEach(function(el, i){
         var after = screens[i - 2], before = screens[i + 2];
-        var near = (!after || scrollY > after.offsetTop + 1) && (!before || scrollY < before.offsetTop - 1);
+        var near = (!after || pageAt() > after.offsetTop + 1) && (!before || pageAt() < before.offsetTop - 1);
         var face = i === 0 ? view : el.classList.contains('hold') ? el.firstElementChild : el;
         face.style.contentVisibility = near ? '' : 'hidden';
         face.classList.toggle('near', near);   // on iPad these keep a layer of their own
@@ -938,7 +948,7 @@ if (document.documentElement.classList.contains('ipad') && !matchMedia('(prefers
       var span = flight.offsetHeight - view.clientHeight, real = flight.getBoundingClientRect().top, top = window.vy == null ? real : real + scrollY - window.vy, trail = document.getElementById('hold');
       // iPad: nothing moves. The circle is cut from the scene itself, and a screen that is fully covered is switched off
       var pinned = document.documentElement.classList.contains('ipad'), face = pinned ? trail.firstElementChild : trail;
-      var buried = pinned && (window.vy == null ? scrollY : window.vy) >= document.getElementById('hold2').offsetTop - 2;
+      var buried = pinned && pageAt() >= document.getElementById('hold2').offsetTop - 2;
       if (pinned) view.style.opacity = -top >= span - 2 ? '0' : '';
       if (-top > span + 2) { trail.style.transform = face.style.clipPath = ''; trail.style.opacity = buried ? '0' : ''; trail.inert = false; return; }
       var p = span > 0 ? unit(-top / span) : 0;
@@ -980,14 +990,23 @@ if (document.documentElement.classList.contains('ipad') && !matchMedia('(prefers
     if (hover) view.addEventListener('pointermove', function(e){
       mx = (.5 - e.clientX / innerWidth) * 28; my = (.5 - e.clientY / innerHeight) * 20;
     });
-    addEventListener('startover', function(){ if (scrollY < 2) { drift = 0; placed = false; } });
+    addEventListener('startover', function(){ if (pageAt() < 2) { drift = 0; placed = false; } });
     requestAnimationFrame(tick);
 
     // one scroll, swipe or key press plays the whole move: down to the long drive, or back up to the photos
     var next = document.getElementById('hold'), second = document.getElementById('hold2'), third = document.getElementById('hold3'), fourth = document.getElementById('hold4'), fifth = document.getElementById('hold5'), sixth = document.getElementById('hold6'), eighth = document.getElementById('get'), playing = false, ended = 0, quiet = 0, startY = null;
-    function canGo(dir){ var end = eighth.offsetTop; return (dir > 0 ? scrollY < end - 2 : scrollY > 2 && scrollY <= end + 2); }
+    function canGo(dir){ var end = eighth.offsetTop; var y = pageAt(); return (dir > 0 ? y < end - 2 : y > 2 && y <= end + 2); }
+    function stops(){ return [next, second, third, fourth, fifth, sixth, eighth].reduce(function(all, el){ return all.concat(el.offsetTop); }, [0]); }
+    // turning the iPad changes every screen's height: stay on the same screen
+    if (window.stays) {
+      var sizes = stops();
+      addEventListener('resize', function(){
+        var k = 0; sizes.forEach(function(y, i){ if (Math.abs(y - window.vy) < Math.abs(sizes[k] - window.vy)) k = i; });
+        sizes = stops(); pageTo(sizes[k]);
+      });
+    }
     function go(dir){
-      var from = scrollY, rests = [0, next.offsetTop, second.offsetTop, third.offsetTop, fourth.offsetTop, fifth.offsetTop, sixth.offsetTop, eighth.offsetTop];
+      var from = pageAt(), rests = stops();
       var to = dir > 0 ? rests.filter(function(y){ return y > from + 2; })[0] : rests.filter(function(y){ return y < from - 2; }).pop();
       glide(to);
     }
@@ -995,7 +1014,7 @@ if (document.documentElement.classList.contains('ipad') && !matchMedia('(prefers
     function done(){ playing = false; ended = performance.now(); document.documentElement.classList.remove('gliding'); cull(); }
     function glide(to){
       if (playing) return;
-      var from = scrollY, t0 = null;
+      var from = pageAt(), t0 = null;
       // one screen to the next: the page stays put while the circle opens, and moves once it is covered. Scrolling
       // while it can be seen shakes or blinks on Android
       var lo = Math.min(from, to), hi = Math.max(from, to), one = ![next, second, third, fourth, fifth, sixth, eighth].some(function(el){ return el.offsetTop > lo + 2 && el.offsetTop < hi - 2; });
@@ -1006,15 +1025,14 @@ if (document.documentElement.classList.contains('ipad') && !matchMedia('(prefers
         if (t0 === null) t0 = now;
         var k = unit((now - t0) / 950), e = (1 - Math.cos(Math.PI * k)) / 2;
         var y = from + (to - from) * e;
-        if (one) window.vy = y;
-        else scrollTo({top: y, behavior: 'instant'});
-        dispatchEvent(new Event('scroll'));
+        if (one) { window.vy = y; dispatchEvent(new Event('scroll')); }
+        else pageTo(y);
         if (k < 1) requestAnimationFrame(step);
         else if (!one) done();
         // the circle is finished. Give the phone two frames to draw the whole screen, then move the page under it:
         // doing both at once showed the screen before for a moment on Android
         else requestAnimationFrame(function(){ requestAnimationFrame(function(){
-          window.vy = null; scrollTo({top: to, behavior: 'instant'}); dispatchEvent(new Event('scroll')); done();
+          pageTo(to); done();
         }); });
       });
     }
@@ -1049,18 +1067,17 @@ if (document.documentElement.classList.contains('ipad') && !matchMedia('(prefers
     // long name, short name, stops reached
     var views = [['Start your trail', 'Start trail', 0], ['Step out', 'Step out', 0],
       ['Chai', 'Chai', 1], ['Sunrise', 'Sunrise', 2], ['Brunch', 'Brunch', 3], ['Start again', 'Start again', 0]];
-    function where(){ var y = window.vy == null ? scrollY : window.vy; return steps.filter(function(el){ return y >= el.offsetTop - innerHeight * .5; }).length; }
+    function where(){ var y = pageAt(); return steps.filter(function(el){ return y >= el.offsetTop - innerHeight * .5; }).length; }
     // straight there, without passing the screens in between
     function jump(y){
       if (document.documentElement.classList.contains('gliding')) return;
-      scrollTo({top: y, behavior: 'instant'});
-      dispatchEvent(new Event('scroll'));
+      pageTo(y);
       dispatchEvent(new Event('startover'));
     }
     trip.addEventListener('click', function(){
       if (at === steps.length) return jump(steps[0].offsetTop);   // start again: from the front door
       var y = steps[at].offsetTop;
-      if (window.glide) window.glide(y); else scrollTo({top: y});
+      if (window.glide) window.glide(y); else pageTo(y);
     });
     // the name takes you to the very beginning, everything as it was on arrival
     [].forEach.call(document.querySelectorAll('a[href="#top"]'), function(a){
@@ -1226,8 +1243,8 @@ if (document.documentElement.classList.contains('ipad') && !matchMedia('(prefers
       var el = step[1];
       // the card screens are slow to redraw, so they stay drawn under the next screen and go only one screen later
       var cover = steps[i + (el.classList.contains('full') ? 2 : 1)];
-      var buried = pinned && cover && (window.vy == null ? scrollY : window.vy) >= cover[0].offsetTop - 2;
-      var H = el.offsetHeight, sits = step[0].offsetTop - scrollY, lift = step[0].offsetTop - (window.vy == null ? scrollY : window.vy);
+      var buried = pinned && cover && pageAt() >= cover[0].offsetTop - 2;
+      var H = el.offsetHeight, sits = step[0].offsetTop - scrollY, lift = step[0].offsetTop - pageAt();
       if (lift <= -2) { el.style.transform = el.style.clipPath = ''; el.style.opacity = buried ? '0' : ''; el.inert = false; return; }
       var show = Math.max(0, Math.min(1, 1 - lift / H)), p = show;
       var clip = p < 1 ? 'circle(' + (show * 1.13 * Math.hypot(el.offsetWidth / 2, el.offsetHeight * .68)).toFixed(0) + 'px at 50% 68%)' : '';
@@ -1239,7 +1256,7 @@ if (document.documentElement.classList.contains('ipad') && !matchMedia('(prefers
   }
   addEventListener('scroll', open, {passive: true}); addEventListener('resize', open); open();
   document.querySelector('a[href="#get"]').addEventListener('click', function(e){
-    e.preventDefault(); scrollTo({top: document.getElementById('get').offsetTop, behavior: 'instant'});
+    e.preventDefault(); pageTo(document.getElementById('get').offsetTop);
   });
 })();
 </script>
