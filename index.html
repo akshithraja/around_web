@@ -760,7 +760,9 @@ html.android *,html.android *::before,html.android *::after{-webkit-backdrop-fil
 html.android .bar{background:rgba(12,14,16,.62)}
 /* while a screen is opening, everything else holds still: drifting clouds, steam, and the bending rim of the top pill */
 html.gliding .pal *,html.gliding .v *{animation-play-state:paused!important}
-html.gliding .bar{-webkit-backdrop-filter:blur(3px) saturate(140%)!important;backdrop-filter:blur(3px) saturate(140%)!important}
+html:not(.android).gliding .bar{-webkit-backdrop-filter:blur(3px) saturate(140%)!important;backdrop-filter:blur(3px) saturate(140%)!important}
+/* the top pill is drawn on its own layer, so the screens opening under it cannot slice it */
+html.android .bar{will-change:transform}
 .hold.over>*,#hold.over{will-change:clip-path,transform}
 /* Android: its address bar slides away and the window grows, so each screen follows the window or a strip of the page shows below */
 @supports (height:100dvh){
