@@ -776,7 +776,11 @@ html.glides,html.glides *{touch-action:pinch-zoom!important;overscroll-behavior:
 .shot,.tc,.sp{pointer-events:none;cursor:default;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 /* iPad: its screens are large, and keeping each on its own layer runs it out of memory, so only the moving one gets one */
 html.ipad .hold.over>*,html.ipad #hold.over{will-change:auto}
-html.ipad .hold.over>.moving,html.ipad #hold.moving{will-change:clip-path,transform}
+html.ipad .hold.over>.moving{will-change:clip-path}
+/* and Safari leaves parts of a screen blank when it is moved into view, so on iPad no screen ever moves: they lie
+   on top of one another and the circle only uncovers the next one. The page scrolls empty boxes underneath */
+html.ipad.glides .fstage,html.ipad.glides .hold.over>*,html.ipad.glides #get{position:fixed;top:0;left:0;width:100%}
+html.ipad.glides #get-slot{position:relative;z-index:2;height:100vh;height:100svh;min-height:600px;margin-top:-100vh;margin-top:-100svh}
 </style>
 <script>document.documentElement.classList.add('js')</script>
 </head>
@@ -854,6 +858,14 @@ html.ipad .hold.over>.moving,html.ipad #hold.moving{will-change:clip-path,transf
     <a href="#top">© 2026 aroundbee</a>
   </footer>
 </section>
+<script>
+// iPad: the last screen is pinned, so this empty box keeps its place in the page and answers where it is
+if (document.documentElement.classList.contains('ipad') && !matchMedia('(prefers-reduced-motion: reduce)').matches) (function(){
+  var get = document.getElementById('get'), slot = document.createElement('div');
+  slot.id = 'get-slot'; get.parentNode.insertBefore(slot, get); slot.appendChild(get);
+  Object.defineProperty(get, 'offsetTop', {get: function(){ return slot.offsetTop; }});
+})();
+</script>
 </main>
 
 <script>
@@ -921,16 +933,20 @@ html.ipad .hold.over>.moving,html.ipad #hold.moving{will-change:clip-path,transf
     var TURN = [0, 4, 6, 2, 5, 1, 3, 7];
     function place(){
       var span = flight.offsetHeight - view.clientHeight, real = flight.getBoundingClientRect().top, top = window.vy == null ? real : real + scrollY - window.vy, trail = document.getElementById('hold');
-      if (-top > span + 2) { trail.classList.remove('moving'); trail.style.transform = trail.style.clipPath = trail.style.opacity = ''; trail.inert = false; return; }
+      // iPad: nothing moves. The circle is cut from the scene itself, and a screen that is fully covered is switched off
+      var pinned = document.documentElement.classList.contains('ipad'), face = pinned ? trail.firstElementChild : trail;
+      var buried = pinned && (window.vy == null ? scrollY : window.vy) >= document.getElementById('hold2').offsetTop - 2;
+      if (pinned) view.style.opacity = -top >= span - 2 ? '0' : '';
+      if (-top > span + 2) { face.classList.remove('moving'); trail.style.transform = face.style.clipPath = ''; trail.style.opacity = buried ? '0' : ''; trail.inert = false; return; }
       var p = span > 0 ? unit(-top / span) : 0;
       // the doorway opens in a growing circle, exactly as each later scene does
       var show = unit((p - .02) / .9), lift = Math.max(0, span + real);   // opens while the photos are still there, not after they leave a dark screen
       var W = view.clientWidth, H = view.clientHeight;
       var clip = p < 1 ? 'circle(' + (show * 1.12 * Math.hypot(W / 2, H * .68)).toFixed(0) + 'px at 50% ' + (H * .68).toFixed(0) + 'px)' : '';
-      trail.style.transform = p < 1 || window.vy != null ? 'translateY(' + (-lift).toFixed(1) + 'px)' : '';
-      trail.style.clipPath = clip;
-      trail.classList.toggle('moving', show > 0 && (p < 1 || window.vy != null));
-      trail.style.opacity = show ? '' : '0';
+      trail.style.transform = !pinned && (p < 1 || window.vy != null) ? 'translateY(' + (-lift).toFixed(1) + 'px)' : '';
+      face.style.clipPath = clip;
+      face.classList.toggle('moving', show > 0 && (p < 1 || window.vy != null));
+      trail.style.opacity = show && !buried ? '' : '0';
       trail.inert = show < .5;
     }
     addEventListener('scroll', place, {passive: true});
@@ -1203,15 +1219,17 @@ html.ipad .hold.over>.moving,html.ipad #hold.moving{will-change:clip-path,transf
   var steps = [[document.getElementById('hold2'), document.getElementById('pal')], [document.getElementById('hold3'), document.getElementById('view')], [document.getElementById('hold4'), document.getElementById('cafe')], [document.getElementById('hold5'), document.getElementById('trails')], [document.getElementById('hold6'), document.getElementById('spots')], [document.getElementById('get'), document.getElementById('get')]];
   function open(){
     if (!first.classList.contains('over')) return;
-    steps.forEach(function(step){
+    var pinned = document.documentElement.classList.contains('ipad');
+    steps.forEach(function(step, i){
+      var buried = pinned && steps[i + 1] && (window.vy == null ? scrollY : window.vy) >= steps[i + 1][0].offsetTop - 2;
       var el = step[1], H = el.offsetHeight, sits = step[0].offsetTop - scrollY, lift = step[0].offsetTop - (window.vy == null ? scrollY : window.vy);
-      if (lift <= -2) { el.classList.remove('moving'); el.style.transform = el.style.clipPath = el.style.opacity = ''; el.inert = false; return; }
+      if (lift <= -2) { el.classList.remove('moving'); el.style.transform = el.style.clipPath = ''; el.style.opacity = buried ? '0' : ''; el.inert = false; return; }
       var show = Math.max(0, Math.min(1, 1 - lift / H)), p = show;
       var clip = p < 1 ? 'circle(' + (show * 1.13 * Math.hypot(el.offsetWidth / 2, el.offsetHeight * .68)).toFixed(0) + 'px at 50% 68%)' : '';
-      el.style.transform = p < 1 || window.vy != null ? 'translateY(' + (-Math.max(0, sits)).toFixed(1) + 'px)' : '';
+      el.style.transform = !pinned && (p < 1 || window.vy != null) ? 'translateY(' + (-Math.max(0, sits)).toFixed(1) + 'px)' : '';
       el.style.clipPath = clip;
       el.classList.toggle('moving', show > 0 && (p < 1 || window.vy != null));
-      el.style.opacity = show ? '' : '0';
+      el.style.opacity = show && !buried ? '' : '0';
       el.inert = show < .5;
     });
   }
@@ -1458,7 +1476,7 @@ html.ipad .hold.over>.moving,html.ipad #hold.moving{will-change:clip-path,transf
   new IntersectionObserver(function(es){
     var e = es[es.length - 1];
     if (e.intersectionRatio >= .6) get.classList.add('told'); else if (!e.isIntersecting) get.classList.remove('told');
-  }, {threshold: [0, .6]}).observe(get);
+  }, {threshold: [0, .6]}).observe(get.parentNode.id === 'get-slot' ? get.parentNode : get);
 })();
 </script>
 <script>
