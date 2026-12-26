@@ -977,11 +977,11 @@ html.glides,html.glides *{touch-action:pinch-zoom!important;overscroll-behavior:
     function glide(to){
       if (playing) return;
       var from = scrollY, t0 = null;
-      // one screen to the next: scroll once, then animate only the opening circle. Scrolling every frame while
-      // pushing the screen back the other way goes out of step on Android and shakes
+      // one screen to the next: the page stays put while the circle opens, and moves once it is covered. Scrolling
+      // while it can be seen shakes or blinks on Android
       var lo = Math.min(from, to), hi = Math.max(from, to), one = ![next, second, third, fourth, fifth, sixth, eighth].some(function(el){ return el.offsetTop > lo + 2 && el.offsetTop < hi - 2; });
       playing = true;
-      if (one) { window.vy = from; scrollTo({top: hi, behavior: 'instant'}); dispatchEvent(new Event('scroll')); }
+      if (one) window.vy = from;
       document.documentElement.classList.add('gliding');
       requestAnimationFrame(function step(now){
         if (t0 === null) t0 = now;
@@ -1443,6 +1443,8 @@ html.glides,html.glides *{touch-action:pinch-zoom!important;overscroll-behavior:
 <script>
 // the card photos are unpacked as soon as they have arrived, so none shows up black when you reach it
 addEventListener('load', function(){
+  // and the team page's two faces are fetched ahead, so they are there when the Team link is tapped
+  new Image().src = 'assets/team/atheev.webp'; new Image().src = 'assets/team/akshith.webp';
   [].forEach.call(document.querySelectorAll('img[fetchpriority="low"]'), function(img){
     if (img.decode) img.decode().catch(function(){});
     // and its blurred copy, ready for the background
