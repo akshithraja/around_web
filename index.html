@@ -953,6 +953,7 @@ html.glides,html.glides *{touch-action:pinch-zoom!important;overscroll-behavior:
     if (hover) view.addEventListener('pointermove', function(e){
       mx = (.5 - e.clientX / innerWidth) * 28; my = (.5 - e.clientY / innerHeight) * 20;
     });
+    addEventListener('startover', function(){ if (scrollY < 2) { drift = 0; placed = false; } });
     requestAnimationFrame(tick);
 
     // one scroll, swipe or key press plays the whole move: down to the long drive, or back up to the photos
@@ -1022,9 +1023,21 @@ html.glides,html.glides *{touch-action:pinch-zoom!important;overscroll-behavior:
     var views = [['Start your trail', 'Start trail', 0], ['Step out', 'Step out', 0],
       ['Chai', 'Chai', 1], ['Sunrise', 'Sunrise', 2], ['Brunch', 'Brunch', 3], ['Start again', 'Start again', 0]];
     function where(){ var y = window.vy == null ? scrollY : window.vy; return steps.filter(function(el){ return y >= el.offsetTop - innerHeight * .5; }).length; }
+    // straight there, without passing the screens in between
+    function jump(y){
+      if (document.documentElement.classList.contains('gliding')) return;
+      scrollTo({top: y, behavior: 'instant'});
+      dispatchEvent(new Event('scroll'));
+      dispatchEvent(new Event('startover'));
+    }
     trip.addEventListener('click', function(){
-      var y = at < steps.length ? steps[at].offsetTop : 0;
+      if (at === steps.length) return jump(steps[0].offsetTop);   // start again: from the front door
+      var y = steps[at].offsetTop;
       if (window.glide) window.glide(y); else scrollTo({top: y});
+    });
+    // the name takes you to the very beginning, everything as it was on arrival
+    [].forEach.call(document.querySelectorAll('a[href="#top"]'), function(a){
+      a.addEventListener('click', function(e){ e.preventDefault(); jump(0); });
     });
     function mark(){
       var now = where();
@@ -1370,6 +1383,7 @@ html.glides,html.glides *{touch-action:pinch-zoom!important;overscroll-behavior:
       glows[layer].classList.add('on'); glows[1 - layer].classList.remove('on');
     }
     function go(k){ at = ((k % n) + n) % n; lay(); run(); }
+    addEventListener('startover', function(){ at = 0; lay(); run(); });
     function run(){ clearTimeout(timer); if (on && !still) timer = setTimeout(function(){ go(at + 1); }, 2000); }
     setInterval(function(){
       var v = onScreen(box);
