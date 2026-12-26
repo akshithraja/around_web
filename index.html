@@ -774,9 +774,10 @@ html.android .bar{will-change:transform}
 html.glides,html.glides *{touch-action:pinch-zoom!important;overscroll-behavior:none}
 /* the photos are pictures, not buttons: a tap or a long press does nothing */
 .shot,.tc,.sp{pointer-events:none;cursor:default;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-/* iPad: its screens are large, and keeping each on its own layer runs it out of memory, so only the moving one gets one */
+/* iPad: its screens are large, and keeping each on its own layer runs it out of memory. Only the screen you are
+   on and its neighbours get one, and it stays after arriving: dropping it repaints the screen, which shows as a flash */
 html.ipad .hold.over>*,html.ipad #hold.over{will-change:auto}
-html.ipad .hold.over>.moving,html.ipad #get.moving{will-change:clip-path}
+html.ipad .fstage.near,html.ipad .hold.over>.near,html.ipad #get.near{will-change:clip-path,transform}
 /* and Safari leaves parts of a screen blank when it is moved into view, so on iPad no screen ever moves: they lie
    on top of one another and the circle only uncovers the next one. The page scrolls empty boxes underneath */
 html.ipad.glides .fstage,html.ipad.glides .hold.over>*,html.ipad.glides #get{position:fixed;top:0;left:0;width:100%}
@@ -917,7 +918,9 @@ if (document.documentElement.classList.contains('ipad') && !matchMedia('(prefers
       screens.forEach(function(el, i){
         var after = screens[i - 2], before = screens[i + 2];
         var near = (!after || scrollY > after.offsetTop + 1) && (!before || scrollY < before.offsetTop - 1);
-        (i === 0 ? view : el.classList.contains('hold') ? el.firstElementChild : el).style.contentVisibility = near ? '' : 'hidden';
+        var face = i === 0 ? view : el.classList.contains('hold') ? el.firstElementChild : el;
+        face.style.contentVisibility = near ? '' : 'hidden';
+        face.classList.toggle('near', near);   // on iPad these keep a layer of their own
       });
     }
     addEventListener('scroll', cull, {passive: true});
@@ -937,7 +940,7 @@ if (document.documentElement.classList.contains('ipad') && !matchMedia('(prefers
       var pinned = document.documentElement.classList.contains('ipad'), face = pinned ? trail.firstElementChild : trail;
       var buried = pinned && (window.vy == null ? scrollY : window.vy) >= document.getElementById('hold2').offsetTop - 2;
       if (pinned) view.style.opacity = -top >= span - 2 ? '0' : '';
-      if (-top > span + 2) { face.classList.remove('moving'); trail.style.transform = face.style.clipPath = ''; trail.style.opacity = buried ? '0' : ''; trail.inert = false; return; }
+      if (-top > span + 2) { trail.style.transform = face.style.clipPath = ''; trail.style.opacity = buried ? '0' : ''; trail.inert = false; return; }
       var p = span > 0 ? unit(-top / span) : 0;
       // the doorway opens in a growing circle, exactly as each later scene does
       var show = unit((p - .02) / .9), lift = Math.max(0, span + real);   // opens while the photos are still there, not after they leave a dark screen
@@ -945,7 +948,6 @@ if (document.documentElement.classList.contains('ipad') && !matchMedia('(prefers
       var clip = p < 1 ? 'circle(' + (show * 1.12 * Math.hypot(W / 2, H * .68)).toFixed(0) + 'px at 50% ' + (H * .68).toFixed(0) + 'px)' : '';
       trail.style.transform = !pinned && (p < 1 || window.vy != null) ? 'translateY(' + (-lift).toFixed(1) + 'px)' : '';
       face.style.clipPath = clip;
-      face.classList.toggle('moving', show > 0 && (p < 1 || window.vy != null));
       trail.style.opacity = show && !buried ? '' : '0';
       trail.inert = show < .5;
     }
@@ -1226,12 +1228,11 @@ if (document.documentElement.classList.contains('ipad') && !matchMedia('(prefers
       var cover = steps[i + (el.classList.contains('full') ? 2 : 1)];
       var buried = pinned && cover && (window.vy == null ? scrollY : window.vy) >= cover[0].offsetTop - 2;
       var H = el.offsetHeight, sits = step[0].offsetTop - scrollY, lift = step[0].offsetTop - (window.vy == null ? scrollY : window.vy);
-      if (lift <= -2) { el.classList.remove('moving'); el.style.transform = el.style.clipPath = ''; el.style.opacity = buried ? '0' : ''; el.inert = false; return; }
+      if (lift <= -2) { el.style.transform = el.style.clipPath = ''; el.style.opacity = buried ? '0' : ''; el.inert = false; return; }
       var show = Math.max(0, Math.min(1, 1 - lift / H)), p = show;
       var clip = p < 1 ? 'circle(' + (show * 1.13 * Math.hypot(el.offsetWidth / 2, el.offsetHeight * .68)).toFixed(0) + 'px at 50% 68%)' : '';
       el.style.transform = !pinned && (p < 1 || window.vy != null) ? 'translateY(' + (-Math.max(0, sits)).toFixed(1) + 'px)' : '';
       el.style.clipPath = clip;
-      el.classList.toggle('moving', show > 0 && (p < 1 || window.vy != null));
       el.style.opacity = show && !buried ? '' : '0';
       el.inert = show < .5;
     });
@@ -1356,7 +1357,7 @@ if (document.documentElement.classList.contains('ipad') && !matchMedia('(prefers
     }
     function ease(t){ return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
     function lay(){
-      var w = cards[0].offsetWidth, R = w * (innerWidth < 600 ? 1.5 : Math.max(1.7, Math.min(2.35, innerWidth * .48 / w))), o = (1 - Math.cos(Math.PI * open)) / 2, turn = (1 - o) * 2.2;   // the first turn starts gently and settles gently
+      var w = cards[0].offsetWidth, R = w * (innerWidth < 600 ? 1.5 : Math.max(1.7, Math.min(2.35, innerWidth * .48 / w))), o = 1 - Math.pow(1 - open, 3) * (1 + 3 * open), turn = (1 - o) * 2.2;   // quick as before, but starting from rest
       cards.forEach(function(c, i){
         var d = near(i - pos - turn, n), th = d * Math.PI * 2 / n, cos = Math.cos(th), front = Math.max(0, 1 - Math.abs(d));
         c.style.transform = Math.abs(d) < .002 && o > .999 ? 'none'
@@ -1373,7 +1374,7 @@ if (document.documentElement.classList.contains('ipad') && !matchMedia('(prefers
       if (!on) return;
       requestAnimationFrame(tick);
       var dt = Math.min(.05, (now - prev) / 1000 || 0); prev = now;
-      open = Math.min(1, open + dt / 1.8);
+      open = Math.min(1, open + dt / 1.3);
       tilt += (aim - tilt) * Math.min(1, dt * 4);
       if (!still) {
         clock += dt;
