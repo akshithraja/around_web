@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <script>
 if (/Android/i.test(navigator.userAgent)) document.documentElement.classList.add('android');
+// an iPad calls itself a Mac, but has a touch screen
+if (/iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) document.documentElement.classList.add('ipad');
 // links people already have to the old page's sections keep working: renamed before the page is read, so the browser jumps there itself
 if (location.hash === '#founders') location.replace('team.html');
 if (location.hash === '#download') history.replaceState(null, '', '#get');
@@ -692,7 +694,8 @@ html:not(.js) .v svg{bottom:12%;left:0;width:100%;height:76%}
 /* the last screen: the words, the two ways to install */
 .meet{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:clamp(18px,4.4svh,48px);width:calc(100% - 32px)}
 .join{flex:0 0 auto;width:100%}
-.join .install{width:clamp(200px,19vw,248px)}
+.join .install{width:clamp(236px,24vw,264px)}
+@media (min-width:861px){.join .install{padding-inline:18px}}   /* "Google Play" needs room inside its button */
 @media (max-width:860px){.join .install{width:100%}}
 .meet{margin-bottom:clamp(14px,4svh,40px)}
 .full.get .scan-note{order:-1;margin:0;font-size:15px;color:#fff}   /* above the cards, on the dark sky, clear of the sun */
@@ -719,6 +722,8 @@ html:not(.js) .v svg{bottom:12%;left:0;width:100%;height:76%}
 .install .store[hidden],.install .store [hidden]{display:none}
 .store .mark{width:24px;height:24px}
 .install .store{padding-left:12px;padding-right:12px}.install .store b,.install .store small{white-space:nowrap}
+/* where the screen is tall enough, the store names get more room around them */
+@media (min-height:721px){.join{gap:clamp(14px,2.4svh,26px)}.join .installs{gap:clamp(14px,1.8svh,20px)}.join .install .store{min-height:clamp(58px,7svh,68px)}}
 /* the sun rises to the right, clear of the download buttons */
 @media (max-aspect-ratio:1/1){.full.get .dawn .sun{transform:translateX(-250px)}}
 /* the three reasons are three short columns: one big word each */
@@ -769,6 +774,8 @@ html.android .bar{will-change:transform}
 html.glides,html.glides *{touch-action:pinch-zoom!important;overscroll-behavior:none}
 /* the photos are pictures, not buttons: a tap or a long press does nothing */
 .shot,.tc,.sp{pointer-events:none;cursor:default;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* iPad: its screens are large, and keeping each on its own layer runs it out of memory */
+html.ipad .hold.over>*,html.ipad #hold.over,html.ipad .shot{will-change:auto}
 </style>
 <script>document.documentElement.classList.add('js')</script>
 </head>
@@ -893,7 +900,7 @@ html.glides,html.glides *{touch-action:pinch-zoom!important;overscroll-behavior:
     // the browser out of graphics memory, and it then drops text and scenery at random
     var screens = ['flight', 'hold', 'hold2', 'hold3', 'hold4', 'hold5', 'hold6', 'get'].map(function(id){ return document.getElementById(id); });
     function cull(){
-      if (playing) return;     // switching a screen on mid-glide drops frames; it is done once the glide lands
+      if (playing && !document.documentElement.classList.contains('ipad')) return;     // switching a screen on mid-glide drops frames; it is done once the glide lands
       screens.forEach(function(el, i){
         var after = screens[i - 2], before = screens[i + 2];
         var near = (!after || scrollY > after.offsetTop + 1) && (!before || scrollY < before.offsetTop - 1);
@@ -971,7 +978,8 @@ html.glides,html.glides *{touch-action:pinch-zoom!important;overscroll-behavior:
       var from = scrollY, t0 = null;
       // one screen to the next: the page stays put while the circle opens, and moves once it is covered. Scrolling
       // while it can be seen shakes or blinks on Android
-      var lo = Math.min(from, to), hi = Math.max(from, to), one = ![next, second, third, fourth, fifth, sixth, eighth].some(function(el){ return el.offsetTop > lo + 2 && el.offsetTop < hi - 2; });
+      // Not on iPad: it blanks parts of a screen when the page moves in one step, so there the page scrolls along
+      var lo = Math.min(from, to), hi = Math.max(from, to), one = !document.documentElement.classList.contains('ipad') && ![next, second, third, fourth, fifth, sixth, eighth].some(function(el){ return el.offsetTop > lo + 2 && el.offsetTop < hi - 2; });
       playing = true;
       if (one) window.vy = from;
       document.documentElement.classList.add('gliding');
