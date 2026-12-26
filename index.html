@@ -275,14 +275,14 @@ footer a:hover{text-decoration:underline}
 .bar .trip{flex-direction:column;justify-content:center;gap:7px;height:44px;padding:0 14px;background:none;border:0;box-shadow:none;border-radius:14px;text-shadow:0 1px 6px rgba(0,0,0,.55)}
 .bar .trip:hover{background:rgba(255,255,255,.08)}
 .trip .name{font:600 13px var(--body);line-height:1;letter-spacing:.01em}
-.trip .mini{display:flex;align-items:center}
+.trip .mini{display:flex;align-items:center;height:7px;transition:height .45s ease,margin .45s ease,opacity .45s ease,visibility .45s}
 .trip .mini b{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.32);transition:background .35s .25s,box-shadow .35s .25s}
 .trip .mini s{position:relative;width:22px;height:2px;margin:0 3px;border-radius:2px;background:rgba(255,255,255,.22)}
 .trip .mini s::after{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--yellow);transform:scaleX(0);transform-origin:left;transition:transform .45s ease}
 .trip .mini b.on{background:var(--yellow)}
 .trip .mini s.on::after{transform:none}
 .trip .mini b.now{box-shadow:0 0 0 3px rgba(240,233,89,.28)}
-.trip.idle .mini{display:none}
+.trip.idle .mini{height:0;margin-top:-7px;opacity:0;visibility:hidden}   /* the negative margin takes up the gap */
 @media (max-width:560px){.bar .trip{padding:0 6px}.trip .name{font-size:12px}.trip .mini s{width:18px}}
 @media (prefers-reduced-motion:reduce){.tc{transition:none}}
 /* ---------- the two full pages: trails, then spots ---------- */
@@ -1031,7 +1031,7 @@ html.glides,html.glides *{touch-action:pinch-zoom!important;overscroll-behavior:
     // long name, short name, stops reached
     var views = [['Start your trail', 'Start trail', 0], ['Step out', 'Step out', 0],
       ['Chai', 'Chai', 1], ['Sunrise', 'Sunrise', 2], ['Brunch', 'Brunch', 3], ['Start again', 'Start again', 0]];
-    function where(){ return steps.filter(function(el){ return scrollY >= el.offsetTop - innerHeight * .5; }).length; }
+    function where(){ var y = window.vy == null ? scrollY : window.vy; return steps.filter(function(el){ return y >= el.offsetTop - innerHeight * .5; }).length; }
     trip.addEventListener('click', function(){
       var y = at < steps.length ? steps[at].offsetTop : 0;
       if (window.glide) window.glide(y); else scrollTo({top: y});
@@ -1043,6 +1043,7 @@ html.glides,html.glides *{touch-action:pinch-zoom!important;overscroll-behavior:
       trip.classList.toggle('idle', now === 0 || now === steps.length);
       var v = views[now], done = v[2];
       trip.querySelector('.long').textContent = v[0]; trip.querySelector('.short').textContent = v[1];
+      if (trip.animate) trip.querySelector('.name').animate([{opacity: 0}, {opacity: 1}], {duration: 350, easing: 'ease-out'});
       // dots and the lines between them fill as each stop is reached
       [].forEach.call(trip.querySelector('.mini').children, function(el, i){
         el.classList.toggle('on', i <= (done - 1) * 2);
@@ -1352,7 +1353,7 @@ html.glides,html.glides *{touch-action:pinch-zoom!important;overscroll-behavior:
       if (v === on) return;
       on = v;
       mid = -1; cards.forEach(function(c){ c.classList.remove('mid', 'drawn'); });
-      if (v) { prev = 0; clock = 0; pos = from = 0; to = 1; requestAnimationFrame(tick); } else if (!still) { open = 0; lay(); }
+      if (v) { prev = 0; clock = -.5; pos = from = 0; to = 1; requestAnimationFrame(tick); } else if (!still) { open = 0; lay(); }
     }, 100);
     deck.addEventListener('pointermove', function(e){ if (e.pointerType === 'mouse') aim = e.clientX / innerWidth - .5; });
     deck.addEventListener('pointerleave', function(){ aim = 0; });
