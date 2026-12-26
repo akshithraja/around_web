@@ -758,9 +758,10 @@ html:not(.js) .v svg{bottom:12%;left:0;width:100%;height:76%}
 /* Android: the same look without the effects its browsers repaint on every frame of a swipe */
 html.android *,html.android *::before,html.android *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html.android .bar{background:rgba(12,14,16,.62)}
-/* drifting clouds, steam and the like hold still while a screen is opening */
-html.android.gliding .pal *,html.android.gliding .v *{animation-play-state:paused!important}
-html.android .hold>*,html.android #hold{will-change:clip-path,transform}
+/* while a screen is opening, everything else holds still: drifting clouds, steam, and the bending rim of the top pill */
+html.gliding .pal *,html.gliding .v *{animation-play-state:paused!important}
+html.gliding .bar{-webkit-backdrop-filter:blur(3px) saturate(140%)!important;backdrop-filter:blur(3px) saturate(140%)!important}
+.hold.over>*,#hold.over{will-change:clip-path,transform}
 </style>
 <script>document.documentElement.classList.add('js')</script>
 </head>
@@ -890,6 +891,7 @@ html.android .hold>*,html.android #hold{will-change:clip-path,transform}
     // the browser out of graphics memory, and it then drops text and scenery at random
     var screens = ['flight', 'hold', 'hold2', 'hold3', 'hold4', 'hold5', 'hold6', 'get'].map(function(id){ return document.getElementById(id); });
     function cull(){
+      if (playing) return;     // switching a screen on mid-glide drops frames; it is done once the glide lands
       screens.forEach(function(el, i){
         var after = screens[i - 2], before = screens[i + 2];
         var near = (!after || scrollY > after.offsetTop + 1) && (!before || scrollY < before.offsetTop - 1);
@@ -909,11 +911,11 @@ html.android .hold>*,html.android #hold{will-change:clip-path,transform}
     var WIDE = [-21, 21, 159, 201, -52, 52, 128, 232], TALL = [-46, -134, 46, 134, -73, -107, 73, 107];
     var TURN = [0, 4, 6, 2, 5, 1, 3, 7];
     function place(){
-      var span = flight.offsetHeight - view.clientHeight, top = flight.getBoundingClientRect().top, trail = document.getElementById('hold');
+      var span = flight.offsetHeight - view.clientHeight, real = flight.getBoundingClientRect().top, top = window.vy == null ? real : real + scrollY - window.vy, trail = document.getElementById('hold');
       if (-top > span + 2) { trail.style.transform = trail.style.clipPath = trail.style.opacity = ''; trail.inert = false; return; }
       var p = span > 0 ? unit(-top / span) : 0;
       // the doorway opens in a growing circle, exactly as each later scene does
-      var show = unit((p - .02) / .9), lift = Math.max(0, span + top);   // opens while the photos are still there, not after they leave a dark screen
+      var show = unit((p - .02) / .9), lift = Math.max(0, span + real);   // opens while the photos are still there, not after they leave a dark screen
       var W = view.clientWidth, H = view.clientHeight;
       var clip = p < 1 ? 'circle(' + (show * 1.12 * Math.hypot(W / 2, H * .68)).toFixed(0) + 'px at 50% ' + (H * .68).toFixed(0) + 'px)' : '';
       trail.style.transform = p < 1 ? 'translateY(' + (-lift).toFixed(1) + 'px)' : '';
@@ -925,7 +927,7 @@ html.android .hold>*,html.android #hold{will-change:clip-path,transform}
     function tick(now){
       requestAnimationFrame(tick);
       var dt = Math.min(.05, (now - prev) / 1000 || 0); prev = now;
-      var W = view.clientWidth, H = view.clientHeight, span = flight.offsetHeight - H, top = flight.getBoundingClientRect().top;
+      var W = view.clientWidth, H = view.clientHeight, span = flight.offsetHeight - H, top = flight.getBoundingClientRect().top + (window.vy == null ? 0 : scrollY - window.vy);
       place();
       if (-top > span + 2) return;
       var p = span > 0 ? unit(-top / span) : 0;
@@ -958,6 +960,7 @@ html.android .hold>*,html.android #hold{will-change:clip-path,transform}
 
     // one scroll, swipe or key press plays the whole move: down to the long drive, or back up to the photos
     var next = document.getElementById('hold'), second = document.getElementById('hold2'), third = document.getElementById('hold3'), fourth = document.getElementById('hold4'), fifth = document.getElementById('hold5'), sixth = document.getElementById('hold6'), eighth = document.getElementById('get'), playing = false, ended = 0, quiet = 0, startY = null;
+    var startX = 0;
     function canGo(dir){ var end = eighth.offsetTop; return !look.open && (dir > 0 ? scrollY < end - 2 : scrollY > 2 && scrollY <= end + 2); }
     function go(dir){
       var from = scrollY, rests = [0, next.offsetTop, second.offsetTop, third.offsetTop, fourth.offsetTop, fifth.offsetTop, sixth.offsetTop, eighth.offsetTop];
@@ -968,14 +971,20 @@ html.android .hold>*,html.android #hold{will-change:clip-path,transform}
     function glide(to){
       if (playing) return;
       var from = scrollY, t0 = null;
+      // one screen to the next: scroll once, then animate only the opening circle. Scrolling every frame while
+      // pushing the screen back the other way goes out of step on Android and shakes
+      var lo = Math.min(from, to), hi = Math.max(from, to), one = ![next, second, third, fourth, fifth, sixth, eighth].some(function(el){ return el.offsetTop > lo + 2 && el.offsetTop < hi - 2; });
       playing = true;
+      if (one) { window.vy = from; scrollTo({top: hi, behavior: 'instant'}); dispatchEvent(new Event('scroll')); }
       document.documentElement.classList.add('gliding');
       requestAnimationFrame(function step(now){
         if (t0 === null) t0 = now;
-        var k = unit((now - t0) / 1100), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
-        scrollTo({top: from + (to - from) * e, behavior: 'instant'});
+        var k = unit((now - t0) / 950), e = (1 - Math.cos(Math.PI * k)) / 2;
+        var y = from + (to - from) * e;
+        if (one) window.vy = k < 1 ? y : null;
+        if (!one || k === 1) scrollTo({top: k < 1 ? y : to, behavior: 'instant'});
         dispatchEvent(new Event('scroll'));
-        if (k < 1) requestAnimationFrame(step); else { playing = false; ended = performance.now(); document.documentElement.classList.remove('gliding'); }
+        if (k < 1) requestAnimationFrame(step); else { playing = false; ended = performance.now(); document.documentElement.classList.remove('gliding'); cull(); }
       });
     }
     window.glide = glide;
@@ -991,10 +1000,11 @@ html.android .hold>*,html.android #hold{will-change:clip-path,transform}
       var dir = e.key === 'ArrowDown' || e.key === 'PageDown' || (space && !e.shiftKey) ? 1 : e.key === 'ArrowUp' || e.key === 'PageUp' || (space && e.shiftKey) ? -1 : 0;
       if (dir && (playing || canGo(dir))) { e.preventDefault(); if (!playing) go(dir); }
     });
-    addEventListener('touchstart', function(e){ startY = e.touches.length === 1 && (canGo(1) || canGo(-1)) ? e.touches[0].clientY : null; }, {passive: true});
+    addEventListener('touchstart', function(e){ startY = e.touches.length === 1 && (canGo(1) || canGo(-1)) ? e.touches[0].clientY : null; if (startY !== null) startX = e.touches[0].clientX; }, {passive: true});
     addEventListener('touchmove', function(e){
       if (startY === null || e.touches.length > 1) return;
-      var moved = startY - e.touches[0].clientY, dir = moved > 0 ? 1 : -1;
+      var moved = startY - e.touches[0].clientY, dir = moved > 0 ? 1 : -1, across = Math.abs(e.touches[0].clientX - startX);
+      if (across > 8 && across > Math.abs(moved)) { startY = null; return; }    // sideways: it belongs to the cards
       if (playing || canGo(dir)) e.preventDefault();
       if (!playing && Math.abs(moved) > 24 && canGo(dir)) { startY = null; go(dir); }
     }, {passive: false});
@@ -1167,11 +1177,11 @@ html.android .hold>*,html.android #hold{will-change:clip-path,transform}
   function open(){
     if (!first.classList.contains('over')) return;
     steps.forEach(function(step){
-      var el = step[1], H = el.offsetHeight, lift = step[0].offsetTop - scrollY;
+      var el = step[1], H = el.offsetHeight, sits = step[0].offsetTop - scrollY, lift = step[0].offsetTop - (window.vy == null ? scrollY : window.vy);
       if (lift <= -2) { el.style.transform = el.style.clipPath = el.style.opacity = ''; el.inert = false; return; }
-      var p = Math.max(0, Math.min(1, 1 - lift / H)), show = Math.max(0, Math.min(1, (p - .22) / .74));
-      var clip = p < 1 ? 'circle(' + (Math.max(0, show * 1.25 - .12) * Math.hypot(el.offsetWidth / 2, el.offsetHeight * .68)).toFixed(0) + 'px at 50% 68%)' : '';
-      el.style.transform = p < 1 ? 'translateY(' + (-Math.max(0, lift)).toFixed(1) + 'px)' : '';
+      var show = Math.max(0, Math.min(1, 1 - lift / H)), p = show;
+      var clip = p < 1 ? 'circle(' + (show * 1.13 * Math.hypot(el.offsetWidth / 2, el.offsetHeight * .68)).toFixed(0) + 'px at 50% 68%)' : '';
+      el.style.transform = p < 1 ? 'translateY(' + (-Math.max(0, sits)).toFixed(1) + 'px)' : '';
       el.style.clipPath = clip;
       el.style.opacity = show ? '' : '0';
       el.inert = show < .5;
@@ -1285,11 +1295,21 @@ html.android .hold>*,html.android #hold{will-change:clip-path,transform}
     return box.style.opacity !== '0' && r.top < innerHeight * .5 && r.bottom > innerHeight * .5;
   }
   function drag(el, move, done){
-    var x0 = null;
-    el.addEventListener('pointerdown', function(e){ x0 = e.clientX; });
-    addEventListener('pointermove', function(e){ if (x0 !== null && move) { move(e.clientX - x0); x0 = e.clientX; } });
-    addEventListener('pointerup', function(e){ if (x0 !== null) { done(e.clientX - x0); x0 = null; } });
-    addEventListener('pointercancel', function(){ x0 = null; });
+    var x0 = null, sx = 0, sy = 0, across = false;
+    el.addEventListener('pointerdown', function(e){ x0 = sx = e.clientX; sy = e.clientY; across = false; });
+    addEventListener('pointermove', function(e){
+      if (x0 === null) return;
+      if (!across) {
+        var dx = Math.abs(e.clientX - sx), dy = Math.abs(e.clientY - sy);
+        if (Math.max(dx, dy) < 8) return;
+        if (dy >= dx) { x0 = null; done(0); return; }      // an up or down swipe: leave the cards be
+        across = true;
+      }
+      if (move) { move(e.clientX - x0); x0 = e.clientX; }
+    });
+    function end(e){ if (x0 !== null) { done(across ? e.clientX - x0 : 0); x0 = null; } }
+    addEventListener('pointerup', end);
+    addEventListener('pointercancel', function(){ if (x0 !== null) { done(0); x0 = null; } });
   }
 
   (function(){
