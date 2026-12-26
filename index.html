@@ -928,7 +928,7 @@ html.glides,html.glides *{touch-action:pinch-zoom!important;overscroll-behavior:
       var show = unit((p - .02) / .9), lift = Math.max(0, span + real);   // opens while the photos are still there, not after they leave a dark screen
       var W = view.clientWidth, H = view.clientHeight;
       var clip = p < 1 ? 'circle(' + (show * 1.12 * Math.hypot(W / 2, H * .68)).toFixed(0) + 'px at 50% ' + (H * .68).toFixed(0) + 'px)' : '';
-      trail.style.transform = p < 1 ? 'translateY(' + (-lift).toFixed(1) + 'px)' : '';
+      trail.style.transform = p < 1 || window.vy != null ? 'translateY(' + (-lift).toFixed(1) + 'px)' : '';
       trail.style.clipPath = clip;
       trail.style.opacity = show ? '' : '0';
       trail.inert = show < .5;
@@ -974,6 +974,7 @@ html.glides,html.glides *{touch-action:pinch-zoom!important;overscroll-behavior:
       glide(to);
     }
     // one animator for wheel, keys, swipe and the top pill: every screen is updated in the frame it moves
+    function done(){ playing = false; ended = performance.now(); document.documentElement.classList.remove('gliding'); cull(); }
     function glide(to){
       if (playing) return;
       var from = scrollY, t0 = null;
@@ -987,10 +988,16 @@ html.glides,html.glides *{touch-action:pinch-zoom!important;overscroll-behavior:
         if (t0 === null) t0 = now;
         var k = unit((now - t0) / 950), e = (1 - Math.cos(Math.PI * k)) / 2;
         var y = from + (to - from) * e;
-        if (one) window.vy = k < 1 ? y : null;
-        if (!one || k === 1) scrollTo({top: k < 1 ? y : to, behavior: 'instant'});
+        if (one) window.vy = y;
+        else scrollTo({top: y, behavior: 'instant'});
         dispatchEvent(new Event('scroll'));
-        if (k < 1) requestAnimationFrame(step); else { playing = false; ended = performance.now(); document.documentElement.classList.remove('gliding'); cull(); }
+        if (k < 1) requestAnimationFrame(step);
+        else if (!one) done();
+        // the circle is finished. Give the phone two frames to draw the whole screen, then move the page under it:
+        // doing both at once showed the screen before for a moment on Android
+        else requestAnimationFrame(function(){ requestAnimationFrame(function(){
+          window.vy = null; scrollTo({top: to, behavior: 'instant'}); dispatchEvent(new Event('scroll')); done();
+        }); });
       });
     }
     window.glide = glide;
@@ -1188,7 +1195,7 @@ html.glides,html.glides *{touch-action:pinch-zoom!important;overscroll-behavior:
       if (lift <= -2) { el.style.transform = el.style.clipPath = el.style.opacity = ''; el.inert = false; return; }
       var show = Math.max(0, Math.min(1, 1 - lift / H)), p = show;
       var clip = p < 1 ? 'circle(' + (show * 1.13 * Math.hypot(el.offsetWidth / 2, el.offsetHeight * .68)).toFixed(0) + 'px at 50% 68%)' : '';
-      el.style.transform = p < 1 ? 'translateY(' + (-Math.max(0, sits)).toFixed(1) + 'px)' : '';
+      el.style.transform = p < 1 || window.vy != null ? 'translateY(' + (-Math.max(0, sits)).toFixed(1) + 'px)' : '';
       el.style.clipPath = clip;
       el.style.opacity = show ? '' : '0';
       el.inert = show < .5;
