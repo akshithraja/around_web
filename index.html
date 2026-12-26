@@ -317,7 +317,7 @@ html:not(.js) .tc-map>path{stroke-dashoffset:0}
 /* spots: one place at a time, framed like a capture */
 .spotx{background:#05080a}
 /* the card's own photo, blurred beforehand so there is nothing to redraw while the cards move.
-   The new one fades in over the old, which stays solid until covered, and is done before the card's flash */
+   The new one fades in over the old, which stays solid until covered, and every copy has the same brightness, so the screen never gets lighter or darker */
 .full{isolation:isolate}
 .glow{position:absolute;z-index:-2;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity 0s .65s}
 .glow.on{z-index:-1;opacity:1;transition:opacity .6s}
@@ -345,18 +345,16 @@ html:not(.js) .tc-map>path{stroke-dashoffset:0}
 .sp-foot svg{flex:none;width:calc(var(--h) * .11);height:calc(var(--h) * .019);color:var(--yellow)}
 .sp.mid img{animation:settle 1.6s cubic-bezier(.2,.7,.2,1) both}
 @keyframes settle{from{transform:scale(1.16)}}
-.sp.mid::before{content:"";position:absolute;inset:0;z-index:2;background:#fff;opacity:0;pointer-events:none;animation:flash .5s ease-out .75s}
-@keyframes flash{0%{opacity:.45}to{opacity:0}}
 @media (max-width:560px){.full header{padding-top:86px}.sp-at,.sp-when{top:24px}.sp-at{left:24px}.sp-when{right:24px}.sp-info{left:24px;right:24px;bottom:24px}}
 .night .ways{margin-top:0}
-@media (prefers-reduced-motion:reduce){.sp,.sp i{transition:none}.sp.mid img,.sp.mid::before,.tc.drawn .tc-map>path{animation:none}.tc-map>path{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.sp,.sp i{transition:none}.sp.mid img,.tc.drawn .tc-map>path{animation:none}.tc-map>path{stroke-dashoffset:0}}
 .full header p{max-width:60ch}
 @media (min-width:561px){.shots{margin-top:18px}.shots{--h:min(calc(100svh - 320px),620px,152vw)}}
 /* the trails turn on a ring: each one comes to the front, holds, then glides on */
 .tc-map{background:none;border:0;border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none;overflow:visible}
 .tc-way{shape-rendering:geometricPrecision}
 .tc{backface-visibility:hidden;-webkit-backface-visibility:hidden;transform-origin:50% 50%}
-.tc.mid{box-shadow:0 40px 90px -30px #000,0 0 0 1px rgba(255,255,255,.22),0 0 70px -12px rgba(240,233,89,.3)}
+.tc.mid{box-shadow:0 30px 60px -30px #000,0 0 0 1px rgba(255,255,255,.22)}
 .trails{background:#05080a}
 .trails .deck{z-index:1}
 .tc-stats b{font-size:calc(var(--h) * .052);font-variant-numeric:tabular-nums;text-shadow:0 1px 2px rgba(0,0,0,.8)}
